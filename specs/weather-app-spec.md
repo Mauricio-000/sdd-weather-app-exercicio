@@ -46,7 +46,8 @@ da localidade, incluindo no mínimo:
 - Temperatura atual.
 - Condição meteorológica em texto compreensível.
 - Representação visual da condição com nome acessível.
-- Horário da observação, quando fornecido pela fonte de dados.
+- Horário da observação no fuso horário da localidade, no formato HH:mm,
+  quando fornecido pela fonte de dados.
 
 ### FR-04 — Exibir previsão diária
 
@@ -122,6 +123,93 @@ acessível correspondente à representação visual.
 
 Caso o código não possua mapeamento conhecido, o sistema deve exibir
 “Condição meteorológica não disponível” e não deve exibir o código técnico.
+
+### FR-12 — Apresentar estado inicial
+
+Ao abrir a aplicação, o sistema deve exibir o campo de busca vazio com uma
+instrução clara para pesquisar uma cidade. Nenhuma consulta deve ser iniciada
+automaticamente e nenhum dado meteorológico deve ser pré-carregado.
+
+### Critérios de aceite dos requisitos funcionais
+
+#### FR-01 — Buscar cidades
+
+- **Dado** que o usuário informou um nome de cidade válido, **quando** envia o
+  formulário pelo botão ou pela tecla Enter, **então** o sistema exibe no
+  máximo cinco resultados ordenados pela relevância da geocodificação.
+- **Dado** que o campo de busca está vazio ou contém somente espaços,
+  **quando** o usuário tenta enviar a consulta, **então** o sistema não inicia
+  a busca e exibe uma orientação para informar o nome de uma cidade.
+
+#### FR-02 — Selecionar uma cidade
+
+- **Dado** que existem resultados de localidades, **quando** o usuário
+  seleciona uma cidade, **então** o sistema usa a latitude, a longitude e o
+  fuso horário desse resultado para a consulta meteorológica.
+
+#### FR-03 — Exibir condições atuais
+
+- **Dado** que uma cidade válida foi selecionada e a consulta foi concluída,
+  **quando** os dados atuais são recebidos, **então** o sistema exibe a
+  temperatura, a condição meteorológica e a unidade ativa.
+
+#### FR-04 — Exibir previsão diária
+
+- **Dado** que uma cidade válida foi selecionada, **quando** a consulta
+  meteorológica termina, **então** o sistema exibe cinco dias, correspondentes
+  a hoje e aos quatro dias seguintes no fuso horário da cidade.
+
+#### FR-05 — Alternar unidade de temperatura
+
+- **Dado** que os dados meteorológicos estão visíveis, **quando** o usuário
+  alterna de Celsius para Fahrenheit, **então** o clima atual e a previsão são
+  exibidos em Fahrenheit, com a unidade identificada e valores arredondados.
+
+#### FR-06 — Atualizar os dados após seleção
+
+- **Dado** que os dados de uma cidade estão visíveis, **quando** o usuário
+  seleciona outra cidade válida, **então** o sistema substitui o conteúdo por
+  um carregamento e, ao concluir, exibe somente os dados da nova cidade.
+
+#### FR-07 — Informar estados de carregamento
+
+- **Dado** que uma busca ou consulta meteorológica foi iniciada, **quando** a
+  resposta ainda não foi concluída, **então** o sistema exibe um estado de
+  carregamento e não apresenta os novos dados como concluídos.
+
+#### FR-08 — Tratar falhas e permitir nova tentativa
+
+- **Dado** que uma etapa da consulta falhou, **quando** o sistema apresenta o
+  erro, **então** exibe uma mensagem compreensível e uma ação de nova tentativa
+  que repete a etapa que falhou.
+
+#### FR-09 — Tratar busca sem resultados
+
+- **Dado** que o serviço de geocodificação não encontrou localidades, **quando**
+  a busca termina, **então** o sistema informa que nenhuma cidade foi encontrada
+  e permite uma nova consulta.
+
+#### FR-10 — Exibir atribuição da fonte
+
+- **Dado** que o usuário acessa a interface, **quando** qualquer tela da
+  aplicação é carregada, **então** a atribuição exigida pela fonte está visível
+  em um local acessível, independentemente de haver dados meteorológicos exibidos.
+
+#### FR-11 — Mapear condições meteorológicas
+
+- **Dado** que a fonte retorna um código meteorológico conhecido, **quando** o
+  resultado é apresentado, **então** o sistema exibe a descrição em pt-BR e o
+  nome acessível correspondente, sem exibir o código técnico.
+- **Dado** que a fonte retorna um código desconhecido, **quando** o resultado é
+  apresentado, **então** o sistema exibe “Condição meteorológica não
+  disponível” sem exibir o código técnico.
+
+#### FR-12 — Apresentar estado inicial
+
+- **Dado** que o usuário abre a aplicação sem consulta prévia, **quando** a
+  interface é carregada, **então** o campo de busca está vazio, uma instrução
+  para pesquisar uma cidade é exibida e nenhuma consulta é iniciada
+  automaticamente.
 
 ## Technical and Data Contract
 
@@ -205,23 +293,26 @@ uma atividade externa.
 
 ### US-04 — Escolher uma localidade entre resultados semelhantes
 
-Como usuário que encontra mais de uma cidade com o mesmo nome, quero ver país
-e região nos resultados, para selecionar a localidade correta.
+Como viajante que planeja a semana, quero ver país e região nos resultados de
+cidades com o mesmo nome, para selecionar corretamente o destino da viagem.
 
 ### US-05 — Escolher a unidade de temperatura
 
-Como usuário, quero alternar entre Celsius e Fahrenheit, para interpretar os
-dados na unidade mais conveniente para mim.
+Como pessoa que decide a roupa do dia, quero alternar entre Celsius e
+Fahrenheit, para interpretar a temperatura na unidade mais conveniente para
+planejar minha rotina.
 
 ### US-06 — Recuperar uma consulta com erro
 
-Como usuário cuja consulta falhou, quero receber uma mensagem compreensível e
-uma opção de nova tentativa, para continuar a consulta sem reiniciar o fluxo.
+Como pessoa que trabalha ou estuda ao ar livre, quero receber uma mensagem
+compreensível e uma opção de nova tentativa quando a consulta falhar, para
+continuar planejando minha atividade externa.
 
 ### US-07 — Corrigir uma busca sem resultados
 
-Como usuário que não encontrou uma cidade, quero receber uma orientação clara
-e poder alterar a consulta, para tentar novamente sem ficar sem contexto.
+Como viajante que planeja a semana, quero receber uma orientação clara quando
+nenhuma cidade for encontrada e poder alterar a consulta, para localizar meu
+destino sem interromper o planejamento da viagem.
 
 ## Acceptance Criteria
 
@@ -330,6 +421,21 @@ A disponibilidade da aplicação deve ser compatível com o ambiente de
 hospedagem escolhido. Indisponibilidades da fonte externa devem ser tratadas
 como falhas de consulta e não como dados meteorológicos válidos.
 
+Para produção, a meta de disponibilidade da aplicação é de 99,5% por mês,
+excluindo indisponibilidades comprovadas da fonte externa.
+
+### NFR-08 — Timeout
+
+Cada etapa de comunicação com a fonte externa deve ser encerrada após 10
+segundos sem resposta. O usuário deve receber a mensagem de timeout e uma ação
+de nova tentativa.
+
+### NFR-09 — Compatibilidade de browsers
+
+A produção deve suportar as duas versões mais recentes de Chrome, Edge,
+Firefox e Safari em desktop, além das versões atuais de Chrome para Android e
+Safari para iOS.
+
 ### NFR-07 — Dados opcionais
 
 Dados opcionais que não forem fornecidos pela fonte não devem ser inventados,
@@ -338,25 +444,33 @@ exibido como “Não disponível”, conforme definido para o componente.
 
 ## Edge Cases
 
-- **Consulta vazia:** orientar o usuário a informar o nome de uma cidade, sem
-  iniciar uma consulta inválida.
-- **Entrada inválida:** informar que a consulta precisa conter um nome de
-  cidade válido.
-- **Cidade não encontrada:** informar que não foram encontrados resultados e
-  permitir uma nova busca.
+- **String vazia:** quando o campo de busca estiver vazio ou contiver somente
+  espaços, não iniciar a consulta e orientar o usuário a informar uma cidade.
+- **Cidade inexistente:** quando o usuário informar um nome que não corresponde
+  a uma cidade conhecida, informar que a cidade não foi encontrada e manter o
+  campo disponível para nova tentativa.
+- **Caracteres especiais:** aceitar nomes com acentos, hífens, apóstrofos e
+  espaços quando suportados pela fonte; rejeitar ou tratar com mensagem clara
+  caracteres que não formem uma consulta válida, sem quebrar a interface.
+- **Sem resultados de geocoding:** quando a busca retornar uma lista vazia,
+  informar que nenhuma localidade foi encontrada e permitir editar e reenviar a
+  consulta.
 - **Resultados ambíguos:** mostrar país e região para que o usuário escolha a
   localidade correta.
 - **Busca em andamento:** exibir carregamento e impedir que o estado anterior
   seja confundido com o resultado novo.
 - **Nova busca durante consulta ativa:** a resposta anterior não pode substituir
   o resultado da busca mais recente.
-- **Falha de rede:** exibir erro amigável e disponibilizar retry.
-- **Timeout:** encerrar a espera após o limite definido e oferecer nova
-  tentativa.
+- **Falha de API ou de rede:** exibir erro amigável, sem detalhes técnicos,
+  identificar que a consulta não foi concluída e disponibilizar retry para a
+  etapa que falhou.
+- **Timeout:** encerrar a espera após o limite definido, exibir uma mensagem
+  de tempo excedido e oferecer nova tentativa.
 - **Rate limiting:** informar que a consulta está temporariamente indisponível
   e orientar o usuário a tentar novamente depois.
-- **Resposta incompleta:** apresentar somente dados válidos e sinalizar quando
-  alguma informação opcional não estiver disponível.
+- **Resposta parcial:** apresentar os dados válidos recebidos, sinalizar os
+  campos opcionais ausentes como “Não disponível” ou omiti-los conforme o
+  componente, e não inventar valores.
 - **Código meteorológico desconhecido:** exibir “Condição meteorológica não
   disponível” e não exibir o código técnico.
 - **Troca de unidade durante carregamento:** aplicar a unidade escolhida aos
@@ -364,21 +478,40 @@ exibido como “Não disponível”, conforme definido para o componente.
 - **Fuso horário da cidade:** solicitar o fuso da localidade e evitar afirmar
   horários de observação que não possam ser determinados.
 
+## Production Decisions
+
+As decisões abaixo encerram as pendências necessárias para a disponibilização
+em produção.
+
+- O produto será tratado como comercial para fins de uso da Open-Meteo; será
+  contratado um plano ou endpoint compatível antes da publicação.
+- Credenciais e limites da fonte serão gerenciados no backend ou em camada
+  equivalente, sem expor credenciais ao navegador.
+- A atribuição da Open-Meteo será exibida em todas as telas, inclusive no
+  estado inicial e nas mensagens de erro.
+- O timeout de cada etapa externa será de 10 segundos.
+- A meta mensal de disponibilidade da aplicação será 99,5%, excluindo falhas
+  da fonte externa.
+- O suporte oficial seguirá as duas versões mais recentes de Chrome, Edge,
+  Firefox e Safari em desktop e as versões atuais de Chrome para Android e
+  Safari para iOS.
+- A preferência de unidade será mantida somente durante a sessão.
+- O MVP não terá analytics, cookies não essenciais ou coleta de dados pessoais.
+
 ## Assumptions
 
-- A fonte de dados do MVP será Open-Meteo. O uso sem API key dependerá de o
-  produto se enquadrar nos termos da API gratuita; caso o produto seja
-  comercial, deverá ser utilizado um plano ou endpoint compatível.
+- A fonte de dados do MVP será Open-Meteo, usando um plano ou endpoint
+  compatível com uso comercial.
 - A atribuição exigida pela fonte será apresentada no produto.
-- Os limites, a atribuição e as condições de uso da Open-Meteo serão validados
-  antes da disponibilização.
+- Os limites e as condições de uso da Open-Meteo serão validados antes da
+  disponibilização e monitorados em produção.
 - “Cinco dias” significa hoje e os quatro dias seguintes, calculados no fuso
   horário da localidade selecionada.
 - Celsius será a unidade padrão; Fahrenheit estará disponível como alternativa.
 - A interface será disponibilizada em pt-BR.
 - O produto não exigirá autenticação.
 - O produto não persistirá dados pessoais ou cidades no servidor.
-- A preferência de unidade poderá ser mantida somente durante a sessão.
+- A preferência de unidade será mantida somente durante a sessão.
 - A busca será manual, acionada pelo botão ou pelo envio do formulário.
 - A previsão será diária, sem intervalos horários no MVP.
 - O uso principal ocorrerá em consultas rápidas e recorrentes em navegador.
@@ -409,23 +542,11 @@ Não fazem parte do MVP:
   índice UV e sensação térmica.
 - Analytics, cookies não essenciais ou coleta de dados pessoais, até que
   requisitos de privacidade sejam definidos.
-- Uma decisão específica sobre chamar a fonte diretamente do navegador ou por
-  backend, pois isso pertence à arquitetura.
+- Acesso direto à fonte externa pelo navegador; a produção usará backend ou
+  camada equivalente para proteger credenciais e controlar limites.
 
 ## Open Questions
 
-As questões abaixo não alteram o escopo funcional principal do MVP, mas devem
-ser resolvidas antes de decisões de produção ou evolução:
-
-- O produto será comercial e, portanto, exigirá plano ou endpoint pago da
-  Open-Meteo?
-- Quais limites, condições de uso e requisitos adicionais de atribuição da
-  Open-Meteo aplicam-se ao ambiente de publicação?
-- Quais browsers, sistemas operacionais e versões mínimas serão oficialmente
-  suportados?
-- A preferência de unidade deverá ser persistida no navegador em uma versão
-  futura?
-- Qual meta mensal objetiva de disponibilidade será adotada para o ambiente de
-  hospedagem?
-- Haverá necessidade futura de analytics, cookies ou coleta de dados, e quais
-  regras de privacidade serão aplicáveis?
+Não há perguntas abertas que bloqueiem o desenvolvimento ou a publicação do
+MVP. Decisões futuras, como favoritos, cache e persistência da unidade, podem
+ser tratadas em uma nova versão do produto.
