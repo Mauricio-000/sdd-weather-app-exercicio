@@ -1,8 +1,9 @@
 # Plano Técnico — Weather App
 
-## 1. Visão geral da arquitetura
+## Architecture
 
-A aplicação será uma SPA React + TypeScript, organizada em camadas simples:
+A aplicação será uma SPA React + TypeScript, organizada em camadas com fluxo
+unidirecional de dependências:
 
 ```text
 UI React
@@ -29,10 +30,34 @@ O fluxo principal será:
 6. A UI exibe condições atuais e cinco dias de previsão.
 7. O usuário pode alternar a unidade sem nova consulta externa.
 
+### Separação de responsabilidades
+
+- **Apresentação (`components/`)**: renderiza dados e estados, captura eventos
+  de usuário e garante acessibilidade. Não conhece URLs nem campos da API.
+- **Estado e orquestração (`hooks/`)**: coordena validação, busca,
+  seleção, loading, erro, retry e descarte de respostas obsoletas. Não deve
+  conter markup de apresentação.
+- **Acesso a dados (`services/`)**: chama a camada de integração da
+  Open-Meteo, aplica timeout, classifica erros e normaliza respostas para os
+  tipos de domínio. Não deve atualizar diretamente o estado React.
+- **Funções puras (`lib/`)**: concentra conversão de unidades, formatação de
+  datas, mapeamento WMO e validações determinísticas. Não acessa rede nem
+  depende de componentes.
+- **Contratos (`types/`)**: define os tipos compartilhados entre serviços,
+  hooks, componentes e testes. Não contém efeitos colaterais.
+- **Composição (`App.tsx`)**: conecta o hook aos componentes, define a
+  composição da tela e mantém a atribuição global da fonte.
+
+As dependências devem apontar para dentro: componentes dependem de hooks e
+tipos; hooks dependem de services, lib e tipos; services dependem de lib e
+tipos; lib depende apenas de tipos e APIs padrão. Essa separação permite testar
+regras meteorológicas sem rede e trocar a fonte ou a camada de integração sem
+reescrever a UI.
+
 Requisitos relacionados: FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07,
 FR-08, FR-09, FR-10, FR-11, FR-12, NFR-01, NFR-03 e NFR-05.
 
-## 2. Stack e justificativas
+## Stack
 
 | Camada | Tecnologia | Justificativa |
 | --- | --- | --- |
@@ -49,7 +74,7 @@ FR-08, FR-09, FR-10, FR-11, FR-12, NFR-01, NFR-03 e NFR-05.
 O plano não introduz biblioteca adicional de gerenciamento global de estado.
 O estado é pequeno e pertence ao fluxo principal da aplicação.
 
-## 3. Estrutura do projeto
+## Project Structure
 
 ```text
 src/
@@ -63,19 +88,19 @@ src/
     ErrorState.tsx
     Attribution.tsx
   hooks/
-    useWeatherSearch.ts
+    useWeather.ts
   services/
     geocodingService.ts
     weatherService.ts
     weatherApiClient.ts
-  types/
-    location.ts
-    weather.ts
-    api.ts
-  utils/
+  lib/
     weatherCode.ts
     temperature.ts
     date.ts
+    validation.ts
+  types/
+    weather.ts
+    api.ts
   App.tsx
   main.tsx
 
@@ -85,89 +110,233 @@ tests/
   e2e/
 ```
 
-Responsabilidades:
+`components/`, `hooks/`, `services/`, `lib/` e `types/` formam as fronteiras
+principais do frontend. `tests/` acompanha essas fronteiras para manter os
+testes próximos dos contratos observáveis sem misturar lógica de apresentação
+com acesso à API. O backend ou proxy de produção é uma camada operacional
+separada e não deve ser criado dentro de `src/`.
 
-- `components/`: apresentação e interação acessível; um componente por arquivo.
-- `hooks/`: coordenação do fluxo de busca e consulta, sem renderização direta.
-- `services/`: acesso a dados, timeout, normalização e tratamento de respostas.
-- `types/`: contratos compartilhados entre UI, serviços e testes.
-- `utils/`: funções puras para conversão, datas e mapeamento meteorológico.
-- `tests/`: testes unitários, de componentes e E2E derivados dos critérios.
+## Data Model
 
-## 4. Modelo de dados
+Os tipos abaixo são os contratos de domínio compartilhados entre serviços,
+hooks, componentes e testes. Os serviços devem converter os campos externos da
+Open-Meteo para estes nomes antes de entregá-los à UI.
 
-### Localidade
+### City
+
+Representa o resultado selecionado da geocodificação.
 
 ```ts
-type Location = {
+interface City {
   id: number;
   name: string;
   country: string;
+  countryCode?: string;
   region?: string;
   latitude: number;
   longitude: number;
   timezone: string;
-};
+}
 ```
 
-### Condição atual
+`latitude` e `longitude` são obrigatórios para a consulta meteorológica.
+`region`, `countryCode` e outros metadados de localização são opcionais na
+resposta da fonte.
+
+### CurrentWeather
+
+Representa as condições meteorológicas atuais. Temperatura em Celsius.
 
 ```ts
-type CurrentWeather = {
+interface CurrentWeather {
   temperatureCelsius: number;
+  condition: string;
   weatherCode: number;
-  description: string;
-  accessibleLabel: string;
   observedAt?: string;
-};
+  accessibleLabel: string;
+}
 ```
 
-`observedAt`, quando existente, deve ser apresentado no timezone da localidade
-e no formato `HH:mm`.
+`observedAt`, quando disponível, deve usar o timezone da cidade e o formato
+`HH:mm`. Um campo opcional ausente não pode ser substituído por zero ou outro
+valor inventado.
 
-### Previsão diária
+### ForecastDay
+
+Representa um dia da previsão. A lista normalizada deve conter exatamente cinco
+itens: hoje e os quatro dias seguintes.
 
 ```ts
-type DailyForecast = {
+interface ForecastDay {
   date: string;
   minimumCelsius: number;
   maximumCelsius: number;
+  condition: string;
   weatherCode: number;
-  description: string;
+  precipitationProbabilityPercent?: number;
+  precipitationMm?: number;
   accessibleLabel: string;
-  precipitationProbability?: number;
-};
+}
 ```
 
-### Resposta de clima
+`date` deve ser uma data ISO no timezone da cidade. A probabilidade representa
+a probabilidade máxima diária de precipitação, em percentual.
+
+### WeatherData
+
+Agrega a cidade selecionada, as condições atuais e a previsão.
 
 ```ts
-type WeatherReport = {
-  location: Location;
+interface WeatherData {
+  city: City;
   current: CurrentWeather;
-  daily: DailyForecast[];
+  forecast: ForecastDay[];
   fetchedAt: string;
-};
+}
 ```
 
-`daily` deve conter exatamente cinco itens após a normalização bem-sucedida.
-Campos opcionais ausentes permanecem ausentes ou são apresentados como “Não
-disponível”; nunca recebem valor inventado.
+`forecast` só pode ser considerado sucesso quando contiver cinco dias. Dados
+opcionais ausentes permanecem ausentes ou são apresentados como “Não
+disponível”; nunca recebem valores inventados.
 
-### Unidade e estado do fluxo
+### Unit
 
 ```ts
-type TemperatureUnit = 'celsius' | 'fahrenheit';
+type Unit = 'celsius' | 'fahrenheit';
 
-type RequestStatus = 'idle' | 'loading' | 'success' | 'empty' | 'error';
-
-type WeatherErrorStage = 'geocoding' | 'weather';
 ```
 
-O estado da tela deve manter, no mínimo, termo de busca, resultados, localidade
-selecionada, relatório meteorológico, unidade ativa, status e etapa do erro.
+Os dados são armazenados em Celsius. A conversão para Fahrenheit ocorre apenas
+na camada de apresentação, com arredondamento para o inteiro mais próximo.
 
-## 5. Contrato externo e fluxo de dados
+## External APIs
+
+Em produção, estas chamadas devem ser feitas pela camada de backend ou proxy
+definida na arquitetura. As URLs abaixo documentam o contrato com a Open-Meteo;
+credenciais, quando exigidas pelo plano contratado, não podem ser expostas no
+navegador.
+
+### Geocoding API
+
+URL:
+
+```text
+https://geocoding-api.open-meteo.com/v1/search?name={cidade}&count=5&language=pt
+```
+
+Parâmetros:
+
+| Parâmetro | Obrigatório | Descrição |
+| --- | --- | --- |
+| `name` | Sim | Nome da cidade informado pelo usuário, com URL encoding. |
+| `count` | Sim | Limite de resultados: `5`. |
+| `language` | Sim | Idioma das descrições: `pt`. |
+
+Exemplo de resposta:
+
+```json
+{
+  "results": [
+    {
+      "id": 3448439,
+      "name": "São Paulo",
+      "latitude": -23.5475,
+      "longitude": -46.6361,
+      "country": "Brasil",
+      "country_code": "BR",
+      "admin1": "São Paulo",
+      "timezone": "America/Sao_Paulo"
+    }
+  ],
+  "generationtime_ms": 0.42
+}
+```
+
+Quando nenhuma localidade for encontrada, a API pode retornar `results` vazio
+ou ausente. A camada de integração deve normalizar ambos os casos para o
+estado `empty`.
+
+### Forecast API
+
+URL:
+
+```text
+https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code&daily=temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=5&temperature_unit=celsius
+```
+
+Parâmetros:
+
+| Parâmetro | Obrigatório | Descrição |
+| --- | --- | --- |
+| `latitude` | Sim | Latitude da `City` selecionada. |
+| `longitude` | Sim | Longitude da `City` selecionada. |
+| `current` | Sim | `temperature_2m` e `weather_code`. |
+| `daily` | Sim | `temperature_2m_min`, `temperature_2m_max`, `weather_code`, `precipitation_probability_max` e `precipitation_sum`. |
+| `timezone` | Sim | `auto`, para retornar datas e horários no fuso da localidade. |
+| `forecast_days` | Sim | `5`, correspondente a hoje + quatro dias. |
+| `temperature_unit` | Sim | `celsius`, unidade de origem definida pelo produto. |
+
+Exemplo de resposta:
+
+```json
+{
+  "latitude": -23.55,
+  "longitude": -46.63,
+  "timezone": "America/Sao_Paulo",
+  "current": {
+    "time": "2026-08-12T10:00",
+    "temperature_2m": 21.4,
+    "weather_code": 2
+  },
+  "daily": {
+    "time": ["2026-08-12", "2026-08-13", "2026-08-14", "2026-08-15", "2026-08-16"],
+    "temperature_2m_min": [16.1, 15.8, 17.0, 18.2, 19.0],
+    "temperature_2m_max": [24.0, 23.5, 25.1, 26.0, 27.2],
+    "weather_code": [2, 61, 3, 80, 1],
+    "precipitation_probability_max": [20, 70, 10, 60, 5],
+    "precipitation_sum": [0.0, 4.2, 0.0, 2.1, 0.0]
+  }
+}
+```
+
+Os nomes e unidades da resposta externa devem ser convertidos para `City`,
+`CurrentWeather`, `ForecastDay` e `WeatherData`. Cada chamada deve respeitar o
+timeout de 10 segundos e transformar erros HTTP, rede, rate limiting ou
+respostas incompatíveis em erros de domínio.
+
+## Data Flow
+
+```mermaid
+flowchart LR
+  A[Usuário envia busca] --> B[SearchForm]
+  B --> C[useWeather]
+  C --> D[geocodingService]
+  D --> E[Geocoding API]
+  E --> D
+  D --> C
+  C --> F{Há cidades?}
+  F -->|Não| G[Estado empty]
+  G --> H[UI: mensagem e nova busca]
+  F -->|Sim| I[Usuário seleciona City]
+  I --> J[weatherService]
+  J --> K[Forecast API]
+  K --> J
+  J --> C
+  C --> L{Consulta concluída?}
+  L -->|Erro| M[Estado error]
+  M --> N[UI: mensagem e retry]
+  N --> C
+  L -->|Sucesso| O[Estado success: WeatherData]
+  O --> P[UI: clima atual e previsão]
+  C --> Q[Derivação Unit C/F na renderização]
+  Q --> P
+```
+
+O fluxo mantém a orquestração no hook, o acesso externo nos services e a
+apresentação nos componentes. A troca de unidade deriva valores no caminho
+para a UI e não retorna aos services.
+
+### Contrato externo
 
 ### Geocodificação
 
@@ -198,10 +367,34 @@ Os serviços devem converter as respostas externas para os tipos de domínio.
 Componentes não devem conhecer nomes de campos da Open-Meteo nem códigos WMO.
 Respostas inválidas ou incompatíveis devem resultar em erro compreensível.
 
-## 6. Gerenciamento de estado
+## State Management
 
-O estado ficará no componente raiz ou em `useWeatherSearch`, com atualizações
-explícitas por evento:
+O estado da aplicação viverá no hook `useWeather`, chamado uma única vez no
+topo da árvore, em `App.tsx`. `App.tsx` passa dados e callbacks por props para
+os componentes de apresentação. Os componentes não acessam serviços nem
+mantêm cópias próprias do relatório meteorológico.
+
+O hook será responsável por validar o termo, chamar geocoding e weather,
+controlar a cidade selecionada, proteger contra respostas obsoletas e expor
+ações como `searchCity`, `selectCity`, `retry` e `setUnit`.
+
+O estado mínimo será:
+
+```ts
+type WeatherStatus = 'idle' | 'loading' | 'success' | 'error' | 'empty';
+
+type WeatherState = {
+  status: WeatherStatus;
+  query: string;
+  cities: City[];
+  selectedCity?: City;
+  data?: WeatherData;
+  unit: Unit;
+  error?: WeatherError;
+};
+```
+
+As transições são explícitas e não devem misturar estados incompatíveis:
 
 | Evento | Transição esperada |
 | --- | --- |
@@ -211,13 +404,34 @@ explícitas por evento:
 | Localidade selecionada | `loading` de weather, relatório anterior removido. |
 | Weather concluído | `success`, relatório com cinco dias. |
 | Falha | `error`, mensagem amigável, etapa identificada e retry. |
-| Troca de unidade | mesma consulta, apenas mudança de apresentação. |
+| Troca de unidade | mesmo `data`, apenas mudança de apresentação. Nenhum request externo. |
 
 Cada busca deve possuir um identificador de requisição ou mecanismo equivalente
 para descartar respostas obsoletas. Somente a resposta da busca mais recente
 pode alterar o estado.
 
-## 7. Estados de UI e tratamento de erros
+### Derivação da unidade na renderização
+
+`WeatherData` permanece armazenado em Celsius. Quando `unit` for `celsius`, os
+componentes recebem os valores Celsius arredondados. Quando `unit` for
+`fahrenheit`, os componentes recebem valores derivados pela fórmula
+`(celsius * 9 / 5) + 32`, arredondados para o inteiro mais próximo.
+
+O toggle chama apenas `setUnit`; não reinicia `loading`, não altera `data` e
+não chama `geocodingService` ou `weatherService`. Assim, a troca de unidade é
+imediata e não depende da rede.
+
+### Props para baixo
+
+`App.tsx` passa o contrato mínimo necessário:
+
+- `SearchForm`: `query`, `status`, `onQueryChange`, `onSubmit`.
+- `LocationResults`: `cities`, `status`, `onSelect`.
+- `CurrentWeather` e `ForecastList`: dados derivados pela `unit` ativa.
+- `UnitToggle`: `unit`, `onUnitChange`.
+- `LoadingState`, `ErrorState` e `Attribution`: estado e callbacks específicos.
+
+## Error Handling
 
 ### Estado inicial
 
@@ -241,20 +455,39 @@ com a nova localidade.
 Exibir mensagem específica para lista vazia de geocodificação, manter o campo
 editável e permitir nova submissão.
 
-### Erros
+### Classificação e retry
 
-- Geocoding: erro de rede, timeout, rate limiting ou resposta inválida; retry
-  repete o termo textual.
-- Weather: erro de rede, timeout, rate limiting ou resposta parcial inválida;
-  retry repete a consulta pelas coordenadas selecionadas.
-- Timeout: 10 segundos por etapa externa.
-- Mensagens: pt-BR, sem detalhes técnicos desnecessários.
+- `geocoding`: erro de rede, timeout, rate limiting ou resposta inválida; o
+  retry repete o termo textual armazenado em `query`.
+- `weather`: erro de rede, timeout, rate limiting ou resposta incompatível; o
+  retry repete a consulta usando as coordenadas de `selectedCity`.
+- `timeout`: cada etapa externa termina após 10 segundos e oferece retry.
+- `rate_limit`: informar indisponibilidade temporária e orientar nova tentativa
+  posterior, sem expor detalhes técnicos.
+- `invalid_response`: tratar como erro de serviço e não renderizar dados
+  incompletos como sucesso.
+
+O erro deve usar um contrato estável:
+
+```ts
+type WeatherError = {
+  stage: 'geocoding' | 'weather';
+  code: 'network' | 'timeout' | 'rate_limit' | 'invalid_response' | 'unknown';
+  message: string;
+  retryable: boolean;
+};
+```
+
+As mensagens são sempre em pt-BR e não exibem URLs, stack traces ou detalhes
+internos. O estado `error` mantém o campo de busca editável e a ação de retry.
+O estado `empty` não é erro: representa uma resposta válida sem localidades e
+oferece nova busca sem botão de retry técnico.
 
 Respostas parciais podem renderizar dados válidos apenas quando os campos
 obrigatórios estão presentes. Campos opcionais ausentes são omitidos ou exibidos
 como “Não disponível”.
 
-## 8. Acessibilidade e apresentação
+## Acessibilidade e apresentação
 
 - Usar `label` associado ao campo de busca.
 - Permitir envio por botão e Enter.
@@ -267,36 +500,55 @@ como “Não disponível”.
 - Formatar datas no locale pt-BR e horários como `HH:mm` no timezone local.
 - Exibir atribuição em todas as telas, inclusive estado inicial e erro.
 
-## 9. Estratégia de testes
+## Testing Strategy
 
-### Testes unitários
+### Vitest
 
-Cobrir funções puras e serviços:
+Vitest será usado para testes rápidos e determinísticos dentro do processo de
+desenvolvimento:
+
+#### Funções puras
+
+Cobrir `lib/` sem rede ou efeitos colaterais:
 
 - Conversão Celsius/Fahrenheit e arredondamento.
 - Mapeamento de todos os agrupamentos WMO e fallback desconhecido.
 - Formatação de datas e horários por timezone.
-- Validação de string vazia e caracteres suportados.
+- Validação de string vazia, espaços e caracteres suportados.
+- Derivação de valores para a unidade ativa sem alterar o dado em Celsius.
+
+#### Services com mock
+
+Mockar `fetch` ou o cliente HTTP para verificar:
+
+- Construção dos parâmetros dos endpoints de geocoding e forecast.
 - Normalização de localidades e respostas meteorológicas.
 - Limite de cinco resultados e exigência de cinco dias.
-- Timeout e classificação da etapa que falhou.
-- Descarte de resposta obsoleta.
+- Conversão de campos externos para `City`, `CurrentWeather`, `ForecastDay`
+  e `WeatherData`.
+- Timeout, erros HTTP, rede, rate limiting e resposta incompatível.
+- Classificação da etapa que falhou e comportamento de retry.
 
-### Testes de componentes
+Os testes de services não devem depender da disponibilidade real da
+Open-Meteo.
+
+#### Componentes e hook
+
+Com Testing Library, cobrir o comportamento observável de `useWeather` e dos
+componentes:
 
 - Estado inicial com busca vazia e atribuição.
-- Resultados com país e região.
-- Seleção de localidade e loading.
+- Resultados com país e região e seleção de cidade.
+- Estados `idle`, `loading`, `success`, `empty` e `error`.
 - Clima atual e previsão com cinco dias.
-- Troca de Celsius para Fahrenheit.
-- Sem resultados, erro, timeout e retry.
-- Resposta parcial sem valores inventados.
+- Troca de Celsius para Fahrenheit sem novo request.
+- Sem resultados, erro, timeout, retry e resposta parcial.
 - Foco, labels, roles e anúncios acessíveis.
 
-### Testes E2E
+### Playwright
 
-Usar respostas mockadas da camada de integração para tornar os cenários
-determinísticos:
+Playwright será usado para fluxos E2E, com respostas mockadas da camada de
+integração para manter os cenários determinísticos:
 
 1. Busca, seleção e exibição do clima.
 2. Busca com Enter.
@@ -304,17 +556,19 @@ determinísticos:
 4. Cidade sem resultados.
 5. Seleção entre localidades ambíguas.
 6. Previsão de hoje + quatro dias.
-7. Alternância de unidade.
+7. Alternância de unidade sem nova requisição.
 8. Falha de geocoding com retry.
 9. Falha de weather com retry.
 10. Timeout e rate limiting.
 11. Duas buscas concorrentes e resposta obsoleta.
 12. Viewports desktop e mobile.
 
-Executar a matriz oficial de browsers definida em NFR-09, além de verificações
-de teclado e acessibilidade nos fluxos principais.
+Executar os fluxos principais na matriz oficial de browsers definida em NFR-09,
+incluindo verificações de teclado e acessibilidade. O Playwright valida o
+produto integrado; não substitui os testes unitários de regras puras ou de
+normalização.
 
-## 10. Segurança, privacidade e operação
+## Segurança, privacidade e operação
 
 - Não exigir autenticação nem persistir cidades ou dados pessoais no servidor.
 - Não expor credenciais da Open-Meteo no navegador.
@@ -327,7 +581,7 @@ de teclado e acessibilidade nos fluxos principais.
 - Configurar alertas para degradação da meta de 99,5% e da meta de 95% das
   consultas em até 5 segundos.
 
-## 11. Rastreabilidade
+## Rastreabilidade
 
 | Requisito | Elementos do plano |
 | --- | --- |
@@ -341,7 +595,7 @@ de teclado e acessibilidade nos fluxos principais.
 | NFR-02, NFR-06, NFR-08 | Timeout, métricas, alertas e testes de desempenho/integração. |
 | NFR-03, NFR-04, NFR-07 | Componentes acessíveis, mensagens e normalização de dados opcionais. |
 
-## 12. Fases de implementação
+## Fases de implementação
 
 1. Definir tipos de domínio e funções puras de conversão, datas e códigos WMO.
 2. Implementar clientes e serviços de geocodificação e weather com timeout,
@@ -354,7 +608,7 @@ de teclado e acessibilidade nos fluxos principais.
 6. Adicionar testes unitários, componentes e E2E com mocks.
 7. Validar lint, build, testes e matriz de browsers antes da publicação.
 
-## 13. Riscos e trade-offs
+## Risks & Trade-offs
 
 | Decisão | Benefício | Trade-off |
 | --- | --- | --- |
@@ -363,9 +617,12 @@ de teclado e acessibilidade nos fluxos principais.
 | Cinco resultados sem paginação | Fluxo simples e leitura rápida. | Pode ocultar localidades além do limite definido. |
 | Remover dados anteriores durante loading | Estado fácil de entender e testar. | O usuário perde temporariamente o contexto anterior. |
 | Estado local em vez de store global | Menor complexidade para um único fluxo. | Uma futura expansão com favoritos exigirá rever a fronteira de estado. |
+| Vitest para funções, services e componentes | Feedback rápido, testes isolados e diagnóstico preciso. | Mocks podem não detectar problemas de integração real ou diferenças de browser. |
+| Playwright para fluxos E2E | Valida a jornada completa, acessibilidade básica e responsividade. | Execução mais lenta e maior custo de manutenção dos seletores e cenários. |
 | Mock nos testes E2E | Cenários determinísticos e rápidos. | Não substitui um smoke test contra o ambiente real de integração. |
+| API real em smoke test separado | Detecta mudanças de contrato e problemas de infraestrutura. | Pode ser instável, lento e sujeito a limites da fonte. |
 
-## 14. Definition of Done técnico
+## Definition of Done
 
 O plano será considerado implementado quando:
 
