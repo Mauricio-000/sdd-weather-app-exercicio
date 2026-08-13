@@ -6,33 +6,12 @@ import EmptyState from './components/states/EmptyState';
 import ErrorState from './components/states/ErrorState';
 import LoadingState from './components/states/LoadingState';
 import UnitToggle from './components/UnitToggle';
-import { MOCK_WEATHER } from './mocks/weatherData';
+import { useWeather } from './hooks/useWeather';
 import type { Unit } from './types/weather';
-
-type AppStatus = 'success' | 'loading' | 'error' | 'empty';
-const appStatuses: AppStatus[] = ['success', 'loading', 'error', 'empty'];
-
-function getInitialStatus(): AppStatus {
-  if (typeof window === 'undefined') {
-    return 'success';
-  }
-
-  const statusParam = new URLSearchParams(window.location.search).get('status');
-  if (statusParam && appStatuses.includes(statusParam as AppStatus)) {
-    return statusParam as AppStatus;
-  }
-
-  return 'success';
-}
 
 function App() {
   const [unit, setUnit] = useState<Unit>('celsius');
-  const [status, setStatus] = useState<AppStatus>(getInitialStatus);
-  const [, setLastSearch] = useState('');
-
-  function handleSearch(query: string) {
-    setLastSearch(query);
-  }
+  const { status, cities, weather, error, searchCity, selectCity, retry } = useWeather();
 
   return (
     <div className="min-h-screen bg-night-900 text-white">
@@ -52,36 +31,37 @@ function App() {
           <UnitToggle onUnitChange={setUnit} unit={unit} />
         </header>
 
-        <SearchBar onSearch={handleSearch} />
-
-        <div
-          className="mt-4 flex items-center gap-2 text-sm"
-          role="group"
-          aria-label="Estado da tela"
-        >
-          <span className="text-white/60">Estado:</span>
-          <select
-            aria-label="Selecionar estado da tela"
-            className="rounded-md border border-white/10 bg-night-800 px-2 py-1 text-white"
-            onChange={(event) => setStatus(event.target.value as AppStatus)}
-            value={status}
-          >
-            {appStatuses.map((screenStatus) => (
-              <option key={screenStatus} value={screenStatus}>
-                {screenStatus}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SearchBar onSearch={searchCity} />
 
         <main className="mt-8">
+          {status === 'idle' && (
+            <p className="text-center text-white/60">Pesquise uma cidade para ver a previsão.</p>
+          )}
           {status === 'loading' && <LoadingState />}
-          {status === 'error' && <ErrorState onRetry={() => undefined} />}
+          {status === 'error' && (
+            <ErrorState message={error?.message} onRetry={() => void retry()} />
+          )}
           {status === 'empty' && <EmptyState />}
-          {status === 'success' && (
+          {status === 'success' && cities.length > 0 && !weather && (
+            <ul aria-label="Cidades encontradas" className="space-y-2">
+              {cities.slice(0, 5).map((city) => (
+                <li key={city.id}>
+                  <button
+                    className="w-full rounded-md border border-white/10 bg-white/5 px-4 py-3 text-left text-white transition-colors hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-accent-400"
+                    onClick={() => void selectCity(city)}
+                    type="button"
+                  >
+                    {city.name}, {city.region ? `${city.region}, ` : ''}
+                    {city.country}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {weather && (
             <>
-              <CurrentWeather data={MOCK_WEATHER} unit={unit} />
-              <ForecastList data={MOCK_WEATHER} unit={unit} />
+              <CurrentWeather data={weather} unit={unit} />
+              <ForecastList data={weather} unit={unit} />
             </>
           )}
         </main>

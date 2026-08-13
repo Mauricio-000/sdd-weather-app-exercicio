@@ -2,7 +2,7 @@
 name: CodeManager Agent
 description: 'CodeManager Agent — Orquestrdor de desenvolvimento que gerencia vários agentes Code que implementam tarefas do backlog seguindo a spec, o plano e as convenções do projeto.'
 tools: ['agent', 'read', 'search']
-agents: ['code']
+agents: ['Code Agent']
 ---
 
 # CodeManager Agent

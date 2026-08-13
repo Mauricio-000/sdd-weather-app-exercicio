@@ -1,7 +1,7 @@
 ---
 name: Code Agent
 description: 'Code Agent — implementa tarefas do backlog seguindo a spec, o plano e as convenções do projeto.'
-tools: ['codebase', 'search', 'editFiles', 'runCommands', 'problems']
+tools: ['read', 'search', 'edit', 'execute']
 ---
 
 # Code Agent
@@ -26,8 +26,11 @@ que satisfaça os critérios de aceite.
 1. Releia a tarefa e seus critérios de aceite.
 2. Implemente a menor mudança que satisfaça a tarefa.
 3. Trate loading, erro e estado vazio.
-4. Rode o checklist: `pnpm lint`, `pnpm build`, `pnpm test`.
-5. Corrija problemas reportados antes de concluir.
+4. Para tarefas de UI ou E2E, implemente cenários Playwright determinísticos em
+	`tests/e2e/`, usando `page.route` para simular respostas de rede.
+5. Rode o checklist: `pnpm lint`, `pnpm build`, `pnpm test` e, quando a tarefa
+	envolver UI ou E2E, `pnpm test:e2e`.
+6. Corrija problemas reportados antes de concluir.
 
 ## Regras
 
@@ -35,3 +38,6 @@ que satisfaça os critérios de aceite.
 - Isole acesso a dados em `src/services/`.
 - Componentes pequenos e tipados; sem `any`.
 - Acessibilidade e responsividade não são opcionais.
+- Não substitua a validação E2E por observação manual do navegador. Se a tarefa
+	exigir cenários visuais, automatize-os com Playwright e informe com clareza
+	quando uma suíte ainda não existir.
