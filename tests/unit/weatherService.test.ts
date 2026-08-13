@@ -75,6 +75,16 @@ describe('weatherService', () => {
     expect(requestUrl.searchParams.get('language')).toBe('pt');
   });
 
+  it('retorna vazio quando o geocoding não encontra cidades', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ results: [] })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(searchCities('Cidade inexistente')).resolves.toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('normaliza o clima para cinco dias e os nomes acessíveis WMO', async () => {
     vi.stubGlobal(
       'fetch',
@@ -137,6 +147,19 @@ describe('weatherService', () => {
       code: 'unknown',
       message: 'Não foi possível buscar as cidades. Verifique sua conexão e tente novamente.',
     } satisfies Partial<WeatherServiceError>);
+  });
+
+  it('mapeia resposta HTTP não-ok de forecast para erro tipado', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getWeather(city)).rejects.toMatchObject({
+      name: 'WeatherServiceError',
+      stage: 'weather',
+      code: 'unknown',
+      message: 'Não foi possível consultar o clima. Verifique sua conexão e tente novamente.',
+    } satisfies Partial<WeatherServiceError>);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('mapeia AbortError para timeout com mensagem amigável', async () => {

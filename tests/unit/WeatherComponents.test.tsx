@@ -114,6 +114,41 @@ describe('Weather UI components', () => {
     expect(selectCity).not.toHaveBeenCalled();
   });
 
+  it('converte a temperatura atual de 0 graus Celsius para 32 graus Fahrenheit', async () => {
+    const user = userEvent.setup();
+    const weatherWithZeroDegrees = {
+      ...MOCK_WEATHER,
+      current: {
+        ...MOCK_WEATHER.current,
+        temperatureCelsius: 0,
+      },
+    };
+    let unit: 'celsius' | 'fahrenheit' = 'celsius';
+    const onUnitChange = vi.fn((nextUnit: 'celsius' | 'fahrenheit') => {
+      unit = nextUnit;
+    });
+
+    const { rerender } = render(
+      <>
+        <CurrentWeather data={weatherWithZeroDegrees} unit={unit} />
+        <UnitToggle onUnitChange={onUnitChange} unit={unit} />
+      </>,
+    );
+
+    expect(screen.getByText('0°')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '°F' }));
+    rerender(
+      <>
+        <CurrentWeather data={weatherWithZeroDegrees} unit={unit} />
+        <UnitToggle onUnitChange={onUnitChange} unit={unit} />
+      </>,
+    );
+
+    expect(screen.getByText('32°')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('renderiza estados acessíveis e permite tentar novamente', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
