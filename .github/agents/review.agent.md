@@ -1,4 +1,5 @@
 ---
+name: Review Agent
 description: 'Review Agent — revisa código e artefatos contra a spec, o plano e as boas práticas, produzindo feedback acionável.'
 tools: ['codebase', 'search', 'problems', 'changes']
 ---

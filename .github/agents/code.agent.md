@@ -1,4 +1,5 @@
 ---
+name: Code Agent
 description: 'Code Agent — implementa tarefas do backlog seguindo a spec, o plano e as convenções do projeto.'
 tools: ['codebase', 'search', 'editFiles', 'runCommands', 'problems']
 ---

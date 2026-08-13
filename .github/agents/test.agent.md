@@ -1,4 +1,5 @@
 ---
+name: Test Agent
 description: 'Test Agent — projeta e implementa testes unitários (Vitest) e E2E (Playwright) a partir dos critérios de aceite.'
 tools: ['codebase', 'search', 'editFiles', 'runCommands', 'problems']
 ---
