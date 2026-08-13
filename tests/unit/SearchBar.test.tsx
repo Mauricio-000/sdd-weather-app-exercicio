@@ -29,4 +29,12 @@ describe('SearchBar', () => {
 
     expect(onSearch).not.toHaveBeenCalled();
   });
+
+  it('desabilita o botão de busca e sinaliza aria-busy durante o carregamento', () => {
+    render(<SearchBar isLoading onSearch={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Buscando…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
 });

@@ -183,4 +183,17 @@ describe('Weather UI components', () => {
 
     expect(screen.getByText('Não disponível')).toBeInTheDocument();
   });
+
+  it('move o foco para a área de resultados quando o carregamento termina', () => {
+    mockedUseWeather.mockReturnValue(createUseWeatherResult({ status: 'loading' }));
+
+    const { rerender } = render(<App />);
+
+    mockedUseWeather.mockReturnValue(
+      createUseWeatherResult({ status: 'success', weather: MOCK_WEATHER }),
+    );
+    rerender(<App />);
+
+    expect(screen.getByRole('heading', { name: 'São Paulo' }).closest('main')).toHaveFocus();
+  });
 });

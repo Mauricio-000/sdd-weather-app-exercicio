@@ -2,9 +2,10 @@ import { type FormEvent, useState } from 'react';
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
+  isLoading?: boolean;
 }
 
-function SearchBar({ onSearch }: SearchBarProps) {
+function SearchBar({ onSearch, isLoading = false }: SearchBarProps) {
   const [query, setQuery] = useState('');
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -35,10 +36,12 @@ function SearchBar({ onSearch }: SearchBarProps) {
         />
       </div>
       <button
-        className="rounded-md bg-accent-500 px-4 py-2 font-medium text-white transition-colors hover:bg-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400 focus:ring-offset-2 focus:ring-offset-night-900"
+        aria-busy={isLoading}
+        className="rounded-md bg-accent-500 px-4 py-2 font-medium text-white transition-colors hover:bg-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400 focus:ring-offset-2 focus:ring-offset-night-900 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-accent-500"
+        disabled={isLoading}
         type="submit"
       >
-        Buscar
+        {isLoading ? 'Buscando…' : 'Buscar'}
       </button>
     </form>
   );

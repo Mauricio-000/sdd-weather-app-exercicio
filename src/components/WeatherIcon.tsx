@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 interface WeatherIconProps {
   code: number;
   accessibleLabel: string;
@@ -40,4 +42,4 @@ function WeatherIcon({ code, accessibleLabel, size = 'small' }: WeatherIconProps
   );
 }
 
-export default WeatherIcon;
+export default memo(WeatherIcon);

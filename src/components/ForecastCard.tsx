@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { formatTemperature } from '../lib/temperature';
 import { formatForecastDate } from '../lib/format';
 import type { ForecastDay, Unit } from '../types/weather';
@@ -37,4 +38,4 @@ function ForecastCard({ day, unit, timezone }: ForecastCardProps) {
   );
 }
 
-export default ForecastCard;
+export default memo(ForecastCard);

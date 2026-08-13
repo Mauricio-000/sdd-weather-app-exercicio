@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { formatTemperature } from '../lib/temperature';
 import type { Unit, WeatherData } from '../types/weather';
 import WeatherIcon from './WeatherIcon';
@@ -100,4 +101,4 @@ function Metric({ label, value }: MetricProps) {
   );
 }
 
-export default CurrentWeather;
+export default memo(CurrentWeather);

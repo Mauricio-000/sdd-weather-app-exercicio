@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Unit } from '../types/weather';
 
 interface UnitToggleProps {
@@ -34,4 +35,4 @@ function UnitToggle({ unit, onUnitChange }: UnitToggleProps) {
   );
 }
 
-export default UnitToggle;
+export default memo(UnitToggle);

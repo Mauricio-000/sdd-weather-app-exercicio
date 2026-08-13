@@ -83,4 +83,38 @@ describe('weatherService edge cases', () => {
     expect(weather.forecast[0]).not.toHaveProperty('precipitationProbabilityPercent');
     expect(weather.forecast[0]).not.toHaveProperty('precipitationMm');
   });
+
+  it('aceita nomes de cidade com acentos, hífens e apóstrofos sem quebrar a consulta', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ results: [] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(searchCities("São José dos Campos-SP / L'Aquila")).resolves.toEqual([]);
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0] as URL);
+    expect(requestUrl.searchParams.get('name')).toBe("São José dos Campos-SP / L'Aquila");
+  });
+
+  it('mapeia HTTP 429 do geocoding para rate_limit com mensagem de retry', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 429 })));
+
+    await expect(searchCities('Recife')).rejects.toMatchObject({
+      name: 'WeatherServiceError',
+      stage: 'geocoding',
+      code: 'rate_limit',
+      message:
+        'O serviço meteorológico está temporariamente indisponível. Tente novamente em instantes.',
+    } satisfies Partial<WeatherServiceError>);
+  });
+
+  it('mapeia HTTP 429 do forecast para rate_limit com mensagem de retry', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 429 })));
+
+    await expect(getWeather(city)).rejects.toMatchObject({
+      name: 'WeatherServiceError',
+      stage: 'weather',
+      code: 'rate_limit',
+      message:
+        'O serviço meteorológico está temporariamente indisponível. Tente novamente em instantes.',
+    } satisfies Partial<WeatherServiceError>);
+  });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CurrentWeather from './components/CurrentWeather';
 import ForecastList from './components/ForecastList';
 import SearchBar from './components/SearchBar';
@@ -12,6 +12,16 @@ import type { Unit } from './types/weather';
 function App() {
   const [unit, setUnit] = useState<Unit>('celsius');
   const { status, cities, weather, error, searchCity, selectCity, retry } = useWeather();
+  const mainRef = useRef<HTMLDivElement>(null);
+  const previousStatusRef = useRef(status);
+
+  useEffect(() => {
+    // Move o foco para o resultado assim que uma busca/consulta termina, sem roubar foco durante o carregamento.
+    if (previousStatusRef.current === 'loading' && status !== 'loading') {
+      mainRef.current?.focus();
+    }
+    previousStatusRef.current = status;
+  }, [status]);
 
   return (
     <div className="min-h-screen bg-night-900 text-white">
@@ -31,9 +41,9 @@ function App() {
           <UnitToggle onUnitChange={setUnit} unit={unit} />
         </header>
 
-        <SearchBar onSearch={searchCity} />
+        <SearchBar isLoading={status === 'loading'} onSearch={searchCity} />
 
-        <main className="mt-8">
+        <main aria-busy={status === 'loading'} className="mt-8 outline-none" ref={mainRef} tabIndex={-1}>
           {status === 'idle' && (
             <p className="text-center text-white/60">Pesquise uma cidade para ver a previsão.</p>
           )}

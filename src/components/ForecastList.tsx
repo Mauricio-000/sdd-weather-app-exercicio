@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Unit, WeatherData } from '../types/weather';
 import ForecastCard from './ForecastCard';
 
@@ -27,4 +28,4 @@ function ForecastList({ data, unit }: ForecastListProps) {
   );
 }
 
-export default ForecastList;
+export default memo(ForecastList);
