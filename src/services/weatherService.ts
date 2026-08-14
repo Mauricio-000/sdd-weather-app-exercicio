@@ -11,6 +11,7 @@ const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const REQUEST_TIMEOUT_MS = 10_000;
 const FORECAST_DAYS = 5;
+const MAX_CITY_RESULTS = 5;
 
 type WeatherCondition = Pick<CurrentWeather, 'condition' | 'accessibleLabel'>;
 
@@ -334,7 +335,7 @@ export async function searchCities(name: string): Promise<City[]> {
 
   const url = new URL(GEOCODING_URL);
   url.searchParams.set('name', query);
-  url.searchParams.set('count', String(FORECAST_DAYS));
+  url.searchParams.set('count', String(MAX_CITY_RESULTS));
   url.searchParams.set('language', 'pt');
 
   const payload = await fetchJson(url, 'geocoding');
@@ -358,7 +359,7 @@ export async function searchCities(name: string): Promise<City[]> {
     );
   }
 
-  return payload.results.slice(0, FORECAST_DAYS).map(normalizeCity);
+  return payload.results.slice(0, MAX_CITY_RESULTS).map(normalizeCity);
 }
 
 export async function getWeather(city: City): Promise<WeatherData> {

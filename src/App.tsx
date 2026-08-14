@@ -13,6 +13,17 @@ function App() {
   const [unit, setUnit] = useState<Unit>('celsius');
   const { status, loading, cities, weather, error, searchCity, selectCity, retry } = useWeather();
 
+  const liveMessage =
+    status === 'loading' && loading
+      ? loading.stage === 'geocoding'
+        ? 'Buscando cidades...'
+        : `Carregando previsão para ${loading.cityName}...`
+      : status === 'error'
+        ? (error?.message ?? 'Não foi possível carregar a previsão.')
+        : status === 'empty'
+          ? 'Nenhuma cidade encontrada.'
+          : '';
+
   return (
     <div className="min-h-screen bg-night-900 text-white">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -37,6 +48,10 @@ function App() {
         />
 
         <main aria-busy={status === 'loading'} className="mt-8">
+          {/* Região live persistente: existe antes das mudanças para garantir o anúncio */}
+          <div aria-live="polite" className="sr-only">
+            {liveMessage}
+          </div>
           {status === 'idle' && (
             <p className="text-center text-white/60">Pesquise uma cidade para ver a previsão.</p>
           )}
