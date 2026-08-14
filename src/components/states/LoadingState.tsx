@@ -1,4 +1,15 @@
-function LoadingState() {
+import type { WeatherLoading } from '../../types/weather';
+
+interface LoadingStateProps {
+  loading: WeatherLoading;
+}
+
+function LoadingState({ loading }: LoadingStateProps) {
+  const message =
+    loading.stage === 'geocoding'
+      ? 'Buscando cidades...'
+      : `Carregando previsão para ${loading.cityName}...`;
+
   return (
     <div
       aria-live="polite"
@@ -8,7 +19,7 @@ function LoadingState() {
       <span aria-hidden="true" className="mr-2 inline-block animate-pulse">
         ⏳
       </span>
-      Carregando previsão...
+      {message}
     </div>
   );
 }

@@ -19,7 +19,7 @@ describe('temperature', () => {
   });
 
   it('formata a temperatura com o símbolo de grau em cada unidade', () => {
-    expect(formatTemperature(21.6, 'celsius')).toBe('22°');
-    expect(formatTemperature(0, 'fahrenheit')).toBe('32°');
+    expect(formatTemperature(21.6, 'celsius')).toBe('22 °C');
+    expect(formatTemperature(0, 'fahrenheit')).toBe('32 °F');
   });
 });

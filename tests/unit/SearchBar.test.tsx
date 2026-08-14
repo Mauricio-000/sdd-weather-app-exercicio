@@ -18,16 +18,23 @@ describe('SearchBar', () => {
     expect(onSearch).toHaveBeenCalledWith('Recife');
   });
 
-  it('não chama onSearch quando a consulta está vazia', async () => {
+  it('orienta a busca vazia, associa a mensagem ao campo e mantém o foco', async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();
 
     render(<SearchBar onSearch={onSearch} />);
 
-    await user.type(screen.getByRole('searchbox', { name: 'Nome da cidade' }), '   ');
+    const input = screen.getByRole('searchbox', { name: 'Nome da cidade' });
+    await user.type(input, '   ');
     await user.click(screen.getByRole('button', { name: 'Buscar' }));
 
     expect(onSearch).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Informe o nome de uma cidade para buscar.',
+    );
+    expect(input).toHaveAttribute('aria-describedby', 'city-search-guidance');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveFocus();
   });
 
   it('desabilita o botão de busca e sinaliza aria-busy durante o carregamento', () => {

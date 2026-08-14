@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import CurrentWeather from './components/CurrentWeather';
 import ForecastList from './components/ForecastList';
 import SearchBar from './components/SearchBar';
@@ -11,17 +11,7 @@ import type { Unit } from './types/weather';
 
 function App() {
   const [unit, setUnit] = useState<Unit>('celsius');
-  const { status, cities, weather, error, searchCity, selectCity, retry } = useWeather();
-  const mainRef = useRef<HTMLDivElement>(null);
-  const previousStatusRef = useRef(status);
-
-  useEffect(() => {
-    // Move o foco para o resultado assim que uma busca/consulta termina, sem roubar foco durante o carregamento.
-    if (previousStatusRef.current === 'loading' && status !== 'loading') {
-      mainRef.current?.focus();
-    }
-    previousStatusRef.current = status;
-  }, [status]);
+  const { status, loading, cities, weather, error, searchCity, selectCity, retry } = useWeather();
 
   return (
     <div className="min-h-screen bg-night-900 text-white">
@@ -41,13 +31,16 @@ function App() {
           <UnitToggle onUnitChange={setUnit} unit={unit} />
         </header>
 
-        <SearchBar isLoading={status === 'loading'} onSearch={searchCity} />
+        <SearchBar
+          isLoading={status === 'loading' && loading?.stage === 'geocoding'}
+          onSearch={searchCity}
+        />
 
-        <main aria-busy={status === 'loading'} className="mt-8 outline-none" ref={mainRef} tabIndex={-1}>
+        <main aria-busy={status === 'loading'} className="mt-8">
           {status === 'idle' && (
             <p className="text-center text-white/60">Pesquise uma cidade para ver a previsão.</p>
           )}
-          {status === 'loading' && <LoadingState />}
+          {status === 'loading' && loading && <LoadingState loading={loading} />}
           {status === 'error' && (
             <ErrorState message={error?.message} onRetry={() => void retry()} />
           )}
@@ -77,7 +70,16 @@ function App() {
         </main>
 
         <footer className="mt-10 border-t border-white/10 pt-5 text-sm text-white/50">
-          Dados meteorológicos por Open-Meteo.
+          Dados meteorológicos por{' '}
+          <a
+            className="text-accent-400 underline underline-offset-4 hover:text-white focus:outline-none focus:ring-2 focus:ring-accent-400"
+            href="https://open-meteo.com/"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Open-Meteo
+          </a>
+          .
         </footer>
       </div>
     </div>

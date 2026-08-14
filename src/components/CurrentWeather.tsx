@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { formatObservedAt } from '../lib/format';
 import { formatTemperature } from '../lib/temperature';
 import type { Unit, WeatherData } from '../types/weather';
 import WeatherIcon from './WeatherIcon';
@@ -6,30 +7,6 @@ import WeatherIcon from './WeatherIcon';
 interface CurrentWeatherProps {
   data: WeatherData;
   unit: Unit;
-}
-
-function formatObservedAt(observedAt: string | undefined, timezone: string): string {
-  if (!observedAt) {
-    return 'Não disponível';
-  }
-
-  const observedDate = new Date(observedAt);
-  if (Number.isNaN(observedDate.getTime())) {
-    return 'Não disponível';
-  }
-
-  try {
-    return new Intl.DateTimeFormat('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: timezone,
-    }).format(observedDate);
-  } catch {
-    return new Intl.DateTimeFormat('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(observedDate);
-  }
 }
 
 function CurrentWeather({ data, unit }: CurrentWeatherProps) {

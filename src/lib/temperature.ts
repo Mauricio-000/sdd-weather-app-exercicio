@@ -6,5 +6,5 @@ export function toFahrenheit(celsius: number): number {
 
 export function formatTemperature(celsius: number, unit: Unit): string {
   const value = unit === 'fahrenheit' ? toFahrenheit(celsius) : Math.round(celsius);
-  return `${value}°`;
+  return `${value} ${unit === 'fahrenheit' ? '°F' : '°C'}`;
 }

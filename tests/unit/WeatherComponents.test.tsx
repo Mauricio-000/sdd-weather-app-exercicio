@@ -8,6 +8,7 @@ import EmptyState from '../../src/components/states/EmptyState';
 import ErrorState from '../../src/components/states/ErrorState';
 import LoadingState from '../../src/components/states/LoadingState';
 import UnitToggle from '../../src/components/UnitToggle';
+import WeatherIcon from '../../src/components/WeatherIcon';
 import { useWeather } from '../../src/hooks/useWeather';
 import type { UseWeatherResult } from '../../src/hooks/useWeather';
 import { MOCK_WEATHER } from '../../src/mocks/weatherData';
@@ -21,6 +22,7 @@ const mockedUseWeather = vi.mocked(useWeather);
 function createUseWeatherResult(overrides: Partial<UseWeatherResult> = {}): UseWeatherResult {
   return {
     status: 'idle',
+    loading: null,
     cities: [],
     weather: null,
     error: null,
@@ -77,6 +79,7 @@ describe('Weather UI components', () => {
     mockedUseWeather.mockReturnValue(
       createUseWeatherResult({
         status: 'loading',
+        loading: { stage: 'geocoding' },
         cities: [MOCK_WEATHER.city],
       }),
     );
@@ -104,11 +107,15 @@ describe('Weather UI components', () => {
 
     expect(screen.getByText('São Paulo')).toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(5);
-    expect(screen.getByText('21°')).toBeInTheDocument();
+    expect(screen.getByText('21 °C')).toBeInTheDocument();
+    expect(screen.getAllByText('16 °C')).toHaveLength(2);
+    expect(screen.getAllByText('24 °C')).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: '°F' }));
 
-    expect(screen.getByText('70°')).toBeInTheDocument();
+    expect(screen.getByText('70 °F')).toBeInTheDocument();
+    expect(screen.getAllByText('61 °F')).toHaveLength(2);
+    expect(screen.getAllByText('75 °F')).toHaveLength(2);
     expect(screen.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
     expect(searchCity).not.toHaveBeenCalled();
     expect(selectCity).not.toHaveBeenCalled();
@@ -135,7 +142,7 @@ describe('Weather UI components', () => {
       </>,
     );
 
-    expect(screen.getByText('0°')).toBeInTheDocument();
+    expect(screen.getByText('0 °C')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '°F' }));
     rerender(
@@ -145,8 +152,20 @@ describe('Weather UI components', () => {
       </>,
     );
 
-    expect(screen.getByText('32°')).toBeInTheDocument();
+    expect(screen.getByText('32 °F')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('diferencia os loadings e identifica a cidade da consulta meteorológica', () => {
+    const { rerender } = render(<LoadingState loading={{ stage: 'geocoding' }} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Buscando cidades...');
+
+    rerender(<LoadingState loading={{ stage: 'weather', cityName: 'São Paulo' }} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Carregando previsão para São Paulo...',
+    );
   });
 
   it('renderiza estados acessíveis e permite tentar novamente', async () => {
@@ -155,7 +174,7 @@ describe('Weather UI components', () => {
 
     render(
       <>
-        <LoadingState />
+        <LoadingState loading={{ stage: 'geocoding' }} />
         <EmptyState />
         <ErrorState onRetry={onRetry} />
       </>,
@@ -184,16 +203,81 @@ describe('Weather UI components', () => {
     expect(screen.getByText('Não disponível')).toBeInTheDocument();
   });
 
-  it('move o foco para a área de resultados quando o carregamento termina', () => {
-    mockedUseWeather.mockReturnValue(createUseWeatherResult({ status: 'loading' }));
+  it('não reinterpreta observedAt sem offset no fuso do navegador', () => {
+    const localObservedAtData = {
+      ...MOCK_WEATHER,
+      current: {
+        ...MOCK_WEATHER.current,
+        observedAt: '2026-08-13T10:25',
+      },
+    };
+
+    render(<CurrentWeather data={localObservedAtData} unit="celsius" />);
+
+    expect(screen.getByText('10:25')).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, 'Ícone de céu limpo'],
+    [1, 'Ícone de céu principalmente limpo'],
+    [2, 'Ícone de céu parcialmente nublado'],
+    [3, 'Ícone de céu nublado'],
+    [45, 'Ícone de neblina'],
+    [48, 'Ícone de neblina'],
+    [51, 'Ícone de chuvisco'],
+    [53, 'Ícone de chuvisco'],
+    [55, 'Ícone de chuvisco'],
+    [56, 'Ícone de chuvisco congelante'],
+    [57, 'Ícone de chuvisco congelante'],
+    [61, 'Ícone de chuva'],
+    [63, 'Ícone de chuva'],
+    [65, 'Ícone de chuva'],
+    [66, 'Ícone de chuva congelante'],
+    [67, 'Ícone de chuva congelante'],
+    [71, 'Ícone de neve'],
+    [73, 'Ícone de neve'],
+    [75, 'Ícone de neve'],
+    [77, 'Ícone de neve'],
+    [80, 'Ícone de pancadas de chuva'],
+    [81, 'Ícone de pancadas de chuva'],
+    [82, 'Ícone de pancadas de chuva'],
+    [85, 'Ícone de pancadas de neve'],
+    [86, 'Ícone de pancadas de neve'],
+    [95, 'Ícone de trovoada'],
+    [96, 'Ícone de trovoada com granizo'],
+    [99, 'Ícone de trovoada com granizo'],
+  ])('renderiza representação visual para o código WMO %i', (code, accessibleLabel) => {
+    render(<WeatherIcon accessibleLabel={accessibleLabel} code={code} />);
+
+    expect(screen.getByRole('img', { name: accessibleLabel })).not.toHaveTextContent('🌡️');
+  });
+
+  it('mantém o foco da busca quando o carregamento termina', async () => {
+    const user = userEvent.setup();
+    mockedUseWeather.mockReturnValue(
+      createUseWeatherResult({ status: 'loading', loading: { stage: 'geocoding' } }),
+    );
 
     const { rerender } = render(<App />);
+    const searchInput = screen.getByRole('searchbox', { name: 'Nome da cidade' });
+    await user.click(searchInput);
 
     mockedUseWeather.mockReturnValue(
       createUseWeatherResult({ status: 'success', weather: MOCK_WEATHER }),
     );
     rerender(<App />);
 
-    expect(screen.getByRole('heading', { name: 'São Paulo' }).closest('main')).toHaveFocus();
+    expect(searchInput).toHaveFocus();
+  });
+
+  it('vincula a atribuição à fonte Open-Meteo', () => {
+    mockedUseWeather.mockReturnValue(createUseWeatherResult());
+
+    render(<App />);
+
+    expect(screen.getByRole('link', { name: 'Open-Meteo' })).toHaveAttribute(
+      'href',
+      'https://open-meteo.com/',
+    );
   });
 });

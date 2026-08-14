@@ -4,7 +4,7 @@ import {
   searchCities,
   WeatherServiceError,
 } from '../services/weatherService';
-import type { City, WeatherData, WeatherError } from '../types/weather';
+import type { City, WeatherData, WeatherError, WeatherLoading } from '../types/weather';
 
 export type WeatherStatus = 'idle' | 'loading' | 'success' | 'error' | 'empty';
 
@@ -15,6 +15,7 @@ type LastRequest =
 
 export interface UseWeatherResult {
   status: WeatherStatus;
+  loading: WeatherLoading | null;
   cities: City[];
   weather: WeatherData | null;
   error: WeatherError | null;
@@ -41,6 +42,7 @@ function toWeatherError(error: unknown, stage: WeatherError['stage']): WeatherEr
 
 export function useWeather(): UseWeatherResult {
   const [status, setStatus] = useState<WeatherStatus>('idle');
+  const [loading, setLoading] = useState<WeatherLoading | null>(null);
   const [cities, setCities] = useState<City[]>([]);
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [error, setError] = useState<WeatherError | null>(null);
@@ -54,6 +56,7 @@ export function useWeather(): UseWeatherResult {
     if (!normalizedQuery) {
       lastRequest.current = null;
       setStatus('idle');
+      setLoading(null);
       setCities([]);
       setWeather(null);
       setError(null);
@@ -62,6 +65,7 @@ export function useWeather(): UseWeatherResult {
 
     lastRequest.current = { type: 'search', query: normalizedQuery };
     setStatus('loading');
+    setLoading({ stage: 'geocoding' });
     setCities([]);
     setWeather(null);
     setError(null);
@@ -74,6 +78,7 @@ export function useWeather(): UseWeatherResult {
       }
 
       setCities(results);
+      setLoading(null);
       setStatus(results.length === 0 ? 'empty' : 'success');
     } catch (caughtError) {
       if (currentRequestId !== requestId.current) {
@@ -81,6 +86,7 @@ export function useWeather(): UseWeatherResult {
       }
 
       setCities([]);
+      setLoading(null);
       setError(toWeatherError(caughtError, 'geocoding'));
       setStatus('error');
     }
@@ -91,6 +97,7 @@ export function useWeather(): UseWeatherResult {
 
     lastRequest.current = { type: 'weather', city };
     setStatus('loading');
+    setLoading({ stage: 'weather', cityName: city.name });
     setWeather(null);
     setError(null);
 
@@ -102,6 +109,7 @@ export function useWeather(): UseWeatherResult {
       }
 
       setWeather(weatherData);
+      setLoading(null);
       setStatus('success');
     } catch (caughtError) {
       if (currentRequestId !== requestId.current) {
@@ -109,6 +117,7 @@ export function useWeather(): UseWeatherResult {
       }
 
       setWeather(null);
+      setLoading(null);
       setError(toWeatherError(caughtError, 'weather'));
       setStatus('error');
     }
@@ -131,6 +140,7 @@ export function useWeather(): UseWeatherResult {
 
   return {
     status,
+    loading,
     cities,
     weather,
     error,

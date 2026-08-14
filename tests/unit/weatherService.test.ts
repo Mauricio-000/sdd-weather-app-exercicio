@@ -34,6 +34,7 @@ const weatherResponse = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -171,5 +172,40 @@ describe('weatherService', () => {
       code: 'timeout',
       message: 'A busca de cidades demorou mais que o esperado. Tente novamente.',
     } satisfies Partial<WeatherServiceError>);
+  });
+
+  it('aborta uma requisição pendente após 10 segundos e limpa o timeout', async () => {
+    vi.useFakeTimers();
+    let requestSignal: AbortSignal | undefined;
+    const fetchMock = vi.fn(
+      (_url: URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          requestSignal = init?.signal ?? undefined;
+          requestSignal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('A requisição foi abortada.', 'AbortError')),
+            { once: true },
+          );
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const request = searchCities('Recife');
+    const timeoutError = expect(request).rejects.toMatchObject({
+      name: 'WeatherServiceError',
+      stage: 'geocoding',
+      code: 'timeout',
+      message: 'A busca de cidades demorou mais que o esperado. Tente novamente.',
+    } satisfies Partial<WeatherServiceError>);
+
+    expect(requestSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(requestSignal?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(requestSignal?.aborted).toBe(true);
+    await timeoutError;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

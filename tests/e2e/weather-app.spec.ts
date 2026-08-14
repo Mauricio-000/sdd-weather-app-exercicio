@@ -27,12 +27,17 @@ const forecastPayload = {
   },
 };
 
-async function mockGeocoding(page: Page, results = [city]) {
+async function mockGeocoding(
+  page: Page,
+  results = [city],
+  waitForResponse?: Promise<void>,
+) {
   await page.route('https://geocoding-api.open-meteo.com/v1/search**', async (route) => {
     const requestUrl = new URL(route.request().url());
     expect(requestUrl.searchParams.get('count')).toBe('5');
     expect(requestUrl.searchParams.get('language')).toBe('pt');
 
+    await waitForResponse;
     await route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ results }),
@@ -56,7 +61,11 @@ async function mockForecast(
 }
 
 test('permite buscar, ver clima e previsão e trocar para Fahrenheit', async ({ page }) => {
-  await mockGeocoding(page);
+  let resolveGeocoding: (() => void) | undefined;
+  const geocodingResponse = new Promise<void>((resolve) => {
+    resolveGeocoding = resolve;
+  });
+  await mockGeocoding(page, [city], geocodingResponse);
 
   let resolveForecast: (() => void) | undefined;
   const forecastResponse = new Promise<void>((resolve) => {
@@ -74,19 +83,29 @@ test('permite buscar, ver clima e previsão e trocar para Fahrenheit', async ({ 
   });
 
   await page.goto('/');
-  await page.getByRole('searchbox', { name: 'Nome da cidade' }).fill('São Paulo');
-  await page.getByRole('button', { name: 'Buscar' }).click();
+  const searchInput = page.getByRole('searchbox', { name: 'Nome da cidade' });
+  await searchInput.fill('São Paulo');
+  await searchInput.press('Enter');
+  await expect(page.getByRole('status')).toContainText('Buscando cidades...');
+  await expect(searchInput).toBeFocused();
+
+  expect(resolveGeocoding).toBeDefined();
+  resolveGeocoding?.();
 
   const cityButton = page.getByRole('button', { name: 'São Paulo, São Paulo, Brasil' });
   await expect(cityButton).toBeVisible();
+  await expect(searchInput).toBeFocused();
   await cityButton.click();
-  await expect(page.getByRole('status')).toContainText('Carregando previsão');
+  await expect(page.getByRole('status')).toContainText(
+    'Carregando previsão para São Paulo...',
+  );
 
   expect(resolveForecast).toBeDefined();
   resolveForecast?.();
 
   await expect(page.getByRole('heading', { name: 'São Paulo' })).toBeVisible();
-  await expect(page.getByText('21°')).toBeVisible();
+  await expect(page.locator('main')).not.toBeFocused();
+  await expect(page.getByText('21 °C')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Próximos dias' })).toBeVisible();
   await expect(page.getByText('5 dias')).toBeVisible();
   expect(forecastUrl?.searchParams.get('latitude')).toBe(String(city.latitude));
@@ -94,8 +113,27 @@ test('permite buscar, ver clima e previsão e trocar para Fahrenheit', async ({ 
   expect(forecastUrl?.searchParams.get('forecast_days')).toBe('5');
 
   await page.getByRole('button', { name: '°F' }).click();
-  await expect(page.getByText('70°')).toBeVisible();
+  await expect(page.getByText('70 °F')).toBeVisible();
   await expect(page.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: 'Open-Meteo' })).toHaveAttribute(
+    'href',
+    'https://open-meteo.com/',
+  );
+});
+
+test('orienta a busca vazia, associa a mensagem ao campo e mantém o foco', async ({ page }) => {
+  await page.goto('/');
+
+  const searchInput = page.getByRole('searchbox', { name: 'Nome da cidade' });
+  await searchInput.focus();
+  await searchInput.press('Enter');
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'Informe o nome de uma cidade para buscar.',
+  );
+  await expect(searchInput).toHaveAttribute('aria-describedby', 'city-search-guidance');
+  await expect(searchInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(searchInput).toBeFocused();
 });
 
 test('exibe o estado vazio quando a geocodificação não encontra cidades', async ({ page }) => {
@@ -109,6 +147,80 @@ test('exibe o estado vazio quando a geocodificação não encontra cidades', asy
     'Nenhuma cidade encontrada. Tente outra busca.',
   );
   await expect(page.getByRole('heading', { name: 'Próximos dias' })).toHaveCount(0);
+});
+
+test('repete o geocoding após falha e conclui a consulta com sucesso', async ({ page }) => {
+  let geocodingRequests = 0;
+  let forecastRequests = 0;
+
+  await page.route('https://geocoding-api.open-meteo.com/v1/search**', async (route) => {
+    geocodingRequests += 1;
+
+    if (geocodingRequests === 1) {
+      await route.fulfill({ status: 503 });
+      return;
+    }
+
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ results: [city] }),
+    });
+  });
+  await mockForecast(page, () => {
+    forecastRequests += 1;
+  });
+
+  await page.goto('/');
+  await page.getByRole('searchbox', { name: 'Nome da cidade' }).fill('São Paulo');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('Não foi possível buscar as cidades.');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await page.getByRole('button', { name: 'São Paulo, São Paulo, Brasil' }).click();
+
+  await expect(page.getByRole('heading', { name: 'São Paulo' })).toBeVisible();
+  expect(geocodingRequests).toBe(2);
+  expect(forecastRequests).toBe(1);
+});
+
+test('repete o forecast após falha sem refazer o geocoding e conclui com sucesso', async ({
+  page,
+}) => {
+  let geocodingRequests = 0;
+  let forecastRequests = 0;
+
+  await page.route('https://geocoding-api.open-meteo.com/v1/search**', async (route) => {
+    geocodingRequests += 1;
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ results: [city] }),
+    });
+  });
+  await page.route('https://api.open-meteo.com/v1/forecast**', async (route) => {
+    forecastRequests += 1;
+
+    if (forecastRequests === 1) {
+      await route.fulfill({ status: 503 });
+      return;
+    }
+
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(forecastPayload),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('searchbox', { name: 'Nome da cidade' }).fill('São Paulo');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await page.getByRole('button', { name: 'São Paulo, São Paulo, Brasil' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('Não foi possível consultar o clima.');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+
+  await expect(page.getByRole('heading', { name: 'São Paulo' })).toBeVisible();
+  expect(geocodingRequests).toBe(1);
+  expect(forecastRequests).toBe(2);
 });
 
 test.describe('fluxo em viewport mobile', () => {

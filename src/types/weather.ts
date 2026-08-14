@@ -37,6 +37,10 @@ export interface WeatherData {
 
 export type Unit = 'celsius' | 'fahrenheit';
 
+export type WeatherLoading =
+  | { stage: 'geocoding' }
+  | { stage: 'weather'; cityName: string };
+
 export type WeatherErrorStage = 'geocoding' | 'weather';
 
 export type WeatherErrorCode =
